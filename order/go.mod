@@ -18,7 +18,11 @@ require (
 	golang.org/x/sys v0.37.0 // indirect
 	golang.org/x/text v0.30.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20251022142026-3a174f9686a8 // indirect
-	google.golang.org/protobuf v1.36.10 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
 )
 
+require github.com/LucasKaiquee/microservices-proto/golang/payment v0.0.0-00010101000000-000000000000
+
 replace github.com/LucasKaiquee/microservices-proto/golang/order => ../../microservices-proto/golang/order
+
+replace github.com/LucasKaiquee/microservices-proto/golang/payment => ../../microservices-proto/golang/payment
