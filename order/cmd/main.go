@@ -8,6 +8,7 @@ import (
 	"github.com/LucasKaiquee/microservices/order/internal/adapters/grpc"
 	"github.com/LucasKaiquee/microservices/order/internal/application/core/api"
 	"github.com/LucasKaiquee/microservices/order/internal/adapters/payment"
+	"github.com/LucasKaiquee/microservices/order/internal/adapters/shipping"
 )
 
 func main() {
@@ -21,7 +22,12 @@ func main() {
 		log.Fatalf("Failed to initialize payment stub. Error: %v", err)
 	}
 
-	application := api.NewApplication(dbAdapter, paymentAdapter)
+	shippingAdapter, err := shipping_adapter.NewAdapter(config.GetShippingServiceUrl())
+	if err != nil {
+		log.Fatalf("Failed to initialize shipping stub. Error: %v", err)
+	}
+
+	application := api.NewApplication(dbAdapter, paymentAdapter, shippingAdapter)
 	grpcAdapter := grpc.NewAdapter(application, config.GetApplicationPort())
 
 	grpcAdapter.Run()

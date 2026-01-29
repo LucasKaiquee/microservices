@@ -1,0 +1,88 @@
+version: "3.9"
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -uroot -proot -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices
+
+  # Order Service
+  order:
+    build:
+      context: ..
+      dockerfile: microservices/order/Dockerfile
+    container_name: order-service
+    environment:
+      ENV: development
+      APPLICATION_PORT: 50051
+      DATA_SOURCE_URL: root:root@tcp(mysql:3306)/order?charset=utf8mb4&parseTime=True&loc=Local
+      PAYMENT_SERVICE_URL: payment:50052
+      SHIPPING_SERVICE_URL: shipping:50053
+    ports:
+      - "50051:50051"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      payment:
+        condition: service_started
+      shipping:
+        condition: service_started
+    networks:
+      - microservices
+
+  # Payment Service
+  payment:
+    build:
+      context: ..
+      dockerfile: microservices/payment/Dockerfile
+    container_name: payment-service
+    environment:
+      ENV: development
+      APPLICATION_PORT: 50052
+      DATA_SOURCE_URL: root:root@tcp(mysql:3306)/payment?charset=utf8mb4&parseTime=True&loc=Local
+    ports:
+      - "50052:50052"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  # Shipping Service
+  shipping:
+    build:
+      context: ..
+      dockerfile: microservices/shipping/Dockerfile
+    container_name: shipping-service
+    environment:
+      ENV: development
+      APPLICATION_PORT: 50053
+      DATA_SOURCE_URL: root:root@tcp(mysql:3306)/shipping?charset=utf8mb4&parseTime=True&loc=Local
+    ports:
+      - "50053:50053"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - microservices
+
+volumes:
+  mysql_data:
+
+networks:
+  microservices:
+    driver: bridge

@@ -8,14 +8,16 @@ import (
 )
 
 type Application struct {
-	db ports.DBPort
-	payment ports.PaymentPort
+	db       ports.DBPort
+	payment  ports.PaymentPort
+	shipping ports.ShippingPort
 }
 
-func NewApplication(db ports.DBPort, payment ports.PaymentPort) *Application {
+func NewApplication(db ports.DBPort, payment ports.PaymentPort, shipping ports.ShippingPort) *Application {
 	return &Application{
-		db: db,
-		payment: payment,
+		db:       db,
+		payment:  payment,
+		shipping: shipping,
 	}
 }
 
@@ -29,11 +31,21 @@ func (a Application) PlaceOrder(order domain.Order) (domain.Order, error) {
 	}
 	paymentErr := a.payment.Charge(&order)
 	if paymentErr != nil {
-		// Update order status to Canceled if payment fails
 		a.db.UpdateStatus(order.ID, "Canceled")
 		return domain.Order{}, paymentErr
 	}
-	// Update order status to Paid after successful payment
 	a.db.UpdateStatus(order.ID, "Paid")
+
+	deliveryDays, shippingErr := a.shipping.CreateShipping(&order)
+	if shippingErr != nil {
+		a.db.UpdateStatus(order.ID, "Shipped")
+		return order, nil
+	}
+
+	a.db.UpdateStatus(order.ID, "Shipped")
+	order.Status = "Shipped"
+
+	_ = deliveryDays
+
 	return order, nil
 }
