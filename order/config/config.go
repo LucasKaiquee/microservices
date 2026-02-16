@@ -32,3 +32,11 @@ func getEnvironmentValue(key string) string {
 	}
 	return value
 }
+
+func GetPaymentServiceUrl() string {
+	return getEnvironmentValue("PAYMENT_SERVICE_URL")
+}
+
+func GetShippingServiceUrl() string {
+	return getEnvironmentValue("SHIPPING_SERVICE_URL")
+}

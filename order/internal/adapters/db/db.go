@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/LucasKaiquee/microservices/order/internal/application/core/domain"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -23,6 +25,15 @@ type OrderItem struct {
 	OrderID     uint
 }
 
+type Product struct {
+    gorm.Model
+    ProductCode string `gorm:"type:varchar(255);uniqueIndex"`
+    Name        string `gorm:"type:varchar(255);not null"`
+    Description string `gorm:"type:text"`
+    Price       float32
+    Stock       int32
+}
+ 
 type Adapter struct {
 	db *gorm.DB
 }
@@ -33,7 +44,7 @@ func NewAdapter(dataSourceUrl string) (*Adapter, error) {
 		return nil, fmt.Errorf("db connection error: %v", openErr)
 	}
 
-	err := db.AutoMigrate(&Order{}, &OrderItem{})
+	err := db.AutoMigrate(&Order{}, &OrderItem{}, &Product{})
 	if err != nil {
 		return nil, fmt.Errorf("db migration error: %v", err)
 	}
@@ -66,6 +77,11 @@ func (a Adapter) Get(id string) (domain.Order, error) {
 }
 
 func (a Adapter) Save(order *domain.Order) error {
+	// Validate that all products exist
+	if err := a.ValidateProductsExist(order.OrderItems); err != nil {
+		return err
+	}
+
 	var orderItems []OrderItem
 
 	for _, orderItem := range order.OrderItems {
@@ -89,4 +105,24 @@ func (a Adapter) Save(order *domain.Order) error {
 	}
 
 	return res.Error
+}
+
+func (a Adapter) ValidateProductsExist(orderItems []domain.OrderItem) error {
+	for _, orderItem := range orderItems {
+		var product Product
+		result := a.db.Where("product_code = ?", orderItem.ProductCode).First(&product)
+
+		if result.Error == gorm.ErrRecordNotFound {
+			return status.Errorf(codes.NotFound, "Product with code '%s' not found in inventory", orderItem.ProductCode)
+		}
+
+		if result.Error != nil {
+			return result.Error
+		}
+	}
+	return nil
+}
+
+func (a Adapter) UpdateStatus(id int64, status string) error {
+	return a.db.Model(&Order{}).Where("id = ?", id).Update("status", status).Error
 }
